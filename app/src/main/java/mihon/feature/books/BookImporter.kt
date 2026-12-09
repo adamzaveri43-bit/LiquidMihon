@@ -56,16 +56,29 @@ class BookImporter(
             counter++
         }
         if (folder.findFile(name) == null) {
-            val target = folder.createFile(name) ?: throw IllegalStateException("Couldn't save the book to $name.")
-            context.contentResolver.openInputStream(uri).use { input ->
-                checkNotNull(input) { "Couldn't read the file." }
-                target.openOutputStream().use { output -> input.copyTo(output) }
+            // Open the source first: if it can't be read there's nothing to clean up
+            val input = try {
+                context.contentResolver.openInputStream(uri)
+            } catch (e: SecurityException) {
+                throw IllegalStateException("LiquidMihon wasn't given access to this file. Try Import book instead.", e)
+            } ?: throw IllegalStateException("Couldn't read the file.")
+            val target = folder.createFile(name) ?: run {
+                input.close()
+                throw IllegalStateException("Couldn't save the book to $name.")
+            }
+            try {
+                input.use { source -> target.openOutputStream().use { output -> source.copyTo(output) } }
+            } catch (e: Exception) {
+                // Don't leave a broken, empty book behind
+                target.delete()
+                throw e
             }
         }
 
         val book = SManga.create().apply {
             url = name
-            title = name.substringBeforeLast('.')
+            // "The_Twilight_of_the_Idols.epub" -> "The Twilight of the Idols"
+            title = name.substringBeforeLast('.').replace('_', ' ').trim()
         }
         val manga = networkToLocalManga(book.toDomainManga(LocalSource.ID))
         if (!manga.favorite) updateManga.awaitUpdateFavorite(manga.id, true)

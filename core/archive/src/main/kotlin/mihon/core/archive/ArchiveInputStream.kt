@@ -36,7 +36,12 @@ internal class ArchiveInputStream(buffer: Long, size: Long) : InputStream() {
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
-        val buffer = ByteBuffer.wrap(b, off, len)
+        if (len == 0) return 0
+        // slice() so the buffer covers exactly b[off, off + len): ByteBuffer.wrap(b, off, len) alone is a view of
+        // the whole array, which clear() widens back to all of it. Reads then landed at index 0 instead of off and
+        // could return more than len bytes, which overruns callers' buffers (Android's image decoder reading a
+        // picture from an EPUB crashed the app this way).
+        val buffer = ByteBuffer.wrap(b, off, len).slice()
         read(buffer)
         return if (buffer.hasRemaining()) buffer.remaining() else -1
     }
