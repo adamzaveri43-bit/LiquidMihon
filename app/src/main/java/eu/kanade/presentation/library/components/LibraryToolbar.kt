@@ -43,6 +43,7 @@ fun LibraryToolbar(
     onSearchQueryChange: (String?) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)? = null,
+    onClickImportBook: (() -> Unit)? = null,
 ) = when {
     selectedCount > 0 -> LibrarySelectionToolbar(
         selectedCount = selectedCount,
@@ -63,6 +64,7 @@ fun LibraryToolbar(
         onClickReorder = onClickReorder,
         scrollBehavior = scrollBehavior,
         navigateUp = navigateUp,
+        onClickImportBook = onClickImportBook,
     )
 }
 
@@ -79,6 +81,7 @@ private fun LibraryRegularToolbar(
     onClickReorder: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)?,
+    onClickImportBook: (() -> Unit)?,
 ) {
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
     SearchToolbar(
@@ -105,7 +108,7 @@ private fun LibraryRegularToolbar(
         actions = {
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             AppBarActions(
-                listOf(
+                listOfNotNull(
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
                         icon = MaterialSymbols.Rounded.FilterList,
@@ -128,6 +131,12 @@ private fun LibraryRegularToolbar(
                         title = stringResource(MR.strings.action_reorder),
                         onClick = onClickReorder,
                     ),
+                    onClickImportBook?.let {
+                        AppBar.OverflowAction(
+                            title = stringResource(MR.strings.action_import_book),
+                            onClick = it,
+                        )
+                    },
                 ),
             )
         },

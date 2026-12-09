@@ -687,6 +687,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun importBook(uri: Uri, mimeType: String?, navigator: Navigator) {
+        toast(MR.strings.importing_book)
         lifecycleScope.launch {
             try {
                 val mangaId = appGraph.bookImporter.import(uri, mimeType)

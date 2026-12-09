@@ -74,6 +74,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -132,6 +133,26 @@ data object LibraryTab : Tab {
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val snackbarHostState = remember { SnackbarHostState() }
+
+        // Import an EPUB or PDF picked from the phone: it's added to the library and its page opened
+        val importBook = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                snackbarHostState.showSnackbar(context.stringResource(MR.strings.importing_book))
+            }
+            scope.launch {
+                try {
+                    val mangaId = context.appGraph.bookImporter.import(uri, null)
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    navigator.push(MangaScreen(mangaId))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(e.message ?: "Couldn't import this book.")
+                }
+            }
+        }
 
         val onClickRefresh: suspend (Category?) -> Boolean = { category ->
             val started = LibraryUpdateWorker.startNow(context.workManager, category)
@@ -222,6 +243,7 @@ data object LibraryTab : Tab {
                                 }
                             },
                             onClickReorder = { viewModel.openReorderDialog() },
+                            onClickImportBook = { importBook.launch(BOOK_PICKER_TYPES) },
                             searchQuery = state.searchQuery,
                             onSearchQueryChange = viewModel::search,
                             // For scroll overlay when no tab
@@ -513,3 +535,11 @@ private fun Context.copyFolderCoverImage(folderId: Long, uri: Uri): String? {
         null
     }
 }
+
+/** What the book importer's picker offers. Some phones label EPUBs as plain zip or binary files. */
+private val BOOK_PICKER_TYPES = arrayOf(
+    "application/epub+zip",
+    "application/pdf",
+    "application/zip",
+    "application/octet-stream",
+)
